@@ -132,18 +132,21 @@ const carritoSlice = createSlice({
       const { productoId, cantidad } = action.payload;
       state.errorConfirmacion = null;
 
-      if (cantidad <= 0) {
-        state.items = state.items.filter((item) => item.productoId !== productoId);
+      const item = state.items.find((i) => i.productoId === productoId);
+      if (!item) {
+        return;
+      }
+
+      const cantidadAjustada = Math.min(Math.floor(cantidad), item.stockDisponible);
+      if (cantidadAjustada <= 0) {
+        state.items = state.items.filter((i) => i.productoId !== productoId);
         if (state.items.length === 0) {
           state.cooperativaId = null;
         }
         return;
       }
 
-      const item = state.items.find((i) => i.productoId === productoId);
-      if (item) {
-        item.cantidad = Math.min(Math.floor(cantidad), item.stockDisponible);
-      }
+      item.cantidad = cantidadAjustada;
     },
     quitarDelCarrito(state, action: PayloadAction<string>) {
       state.errorConfirmacion = null;
@@ -182,6 +185,24 @@ const carritoSlice = createSlice({
       .addCase(confirmarPedidoThunk.rejected, (state, action) => {
         state.estadoConfirmacion = 'error';
         state.errorConfirmacion = action.payload ?? 'No se pudo confirmar el pedido.';
+      })
+      .addCase(cargarProductosCooperativaThunk.fulfilled, (state, action) => {
+        if (!state.cooperativaId || state.cooperativaId !== action.meta.arg) {
+          return;
+        }
+
+        const productosPorId = new Map(action.payload.map((producto) => [producto.id, producto]));
+
+        for (const item of state.items) {
+          const actualizado = productosPorId.get(item.productoId);
+          if (actualizado && actualizado.activo) {
+            item.stockDisponible = actualizado.stock;
+            item.precioUnitario = actualizado.precio;
+            item.nombre = actualizado.nombre;
+          } else {
+            item.stockDisponible = 0;
+          }
+        }
       });
   },
 });

@@ -174,4 +174,104 @@ describe('RF3 Front · Carrito y confirmación con límite de stock (409)', () =
     expect(within(carrito).getByText('Manta tejida')).toBeInTheDocument();
     expect(within(carrito).queryByText('Bufanda de llama')).not.toBeInTheDocument();
   });
+
+  it('sincroniza el tope máximo del carrito y deshabilita "+" tras error 409 manteniendo la cantidad elegida', async () => {
+    const user = userEvent.setup();
+    const productoConDiez: Producto = { ...PRODUCTOS_MANOS[0]!, stock: 10 };
+    vi.spyOn(apiCliente, 'listarCooperativas').mockResolvedValue(COOPERATIVAS);
+    vi.spyOn(apiCliente, 'listarProductosDeCooperativa')
+      .mockResolvedValueOnce([productoConDiez])
+      .mockResolvedValueOnce([{ ...productoConDiez, stock: 2 }]);
+
+    vi.spyOn(apiCliente, 'crearPedido').mockRejectedValue(
+      new ErrorApi(409, 'Stock insuficiente para "Bufanda de llama" (disponible: 2, solicitado: 5)'),
+    );
+
+    renderizarConCarrito();
+
+    await user.click(await screen.findByRole('button', { name: /agregar al pedido/i }));
+    const carrito = screen.getByRole('complementary', { name: /tu pedido/i });
+    const botonSumar = within(carrito).getByRole('button', {
+      name: /sumar una unidad de bufanda de llama/i,
+    });
+    for (let i = 0; i < 4; i += 1) {
+      await user.click(botonSumar);
+    }
+
+    expect(within(carrito).getByText(/máx\. 10/i)).toBeInTheDocument();
+    expect(within(carrito).getByText('5')).toBeInTheDocument();
+    expect(botonSumar).toBeEnabled();
+
+    await user.click(within(carrito).getByRole('button', { name: /confirmar pedido/i }));
+
+    expect(await within(carrito).findByRole('alert')).toHaveTextContent(/stock insuficiente/i);
+    expect(await within(carrito).findByText(/máx\. 2/i)).toBeInTheDocument();
+    expect(within(carrito).queryByText(/máx\. 10/i)).not.toBeInTheDocument();
+    expect(
+      within(carrito).getByRole('button', { name: /sumar una unidad de bufanda de llama/i }),
+    ).toBeDisabled();
+    expect(within(carrito).getByText('5')).toBeInTheDocument();
+
+    await user.click(
+      within(carrito).getByRole('button', { name: /restar una unidad de bufanda de llama/i }),
+    );
+    expect(within(carrito).getByText('2')).toBeInTheDocument();
+  });
+
+  it('actualiza el tope del carrito a máx. 0 si el producto fue dado de baja tras 409 y permite retirarlo con "−"', async () => {
+    const user = userEvent.setup();
+    const productoConDiez: Producto = { ...PRODUCTOS_MANOS[0]!, stock: 10 };
+    vi.spyOn(apiCliente, 'listarCooperativas').mockResolvedValue(COOPERATIVAS);
+    vi.spyOn(apiCliente, 'listarProductosDeCooperativa')
+      .mockResolvedValueOnce([productoConDiez])
+      .mockResolvedValueOnce([]);
+
+    vi.spyOn(apiCliente, 'crearPedido').mockRejectedValue(
+      new ErrorApi(409, 'Stock insuficiente para "Bufanda de llama" (disponible: 0, solicitado: 3)'),
+    );
+
+    renderizarConCarrito();
+
+    await user.click(await screen.findByRole('button', { name: /agregar al pedido/i }));
+    const carrito = screen.getByRole('complementary', { name: /tu pedido/i });
+    const botonSumar = within(carrito).getByRole('button', {
+      name: /sumar una unidad de bufanda de llama/i,
+    });
+    await user.click(botonSumar);
+    await user.click(botonSumar);
+
+    await user.click(within(carrito).getByRole('button', { name: /confirmar pedido/i }));
+
+    expect(await within(carrito).findByText(/máx\. 0/i)).toBeInTheDocument();
+    expect(
+      within(carrito).getByRole('button', { name: /sumar una unidad de bufanda de llama/i }),
+    ).toBeDisabled();
+    expect(within(carrito).getByText('3')).toBeInTheDocument();
+
+    await user.click(
+      within(carrito).getByRole('button', { name: /restar una unidad de bufanda de llama/i }),
+    );
+    expect(within(carrito).queryByText('Bufanda de llama')).not.toBeInTheDocument();
+  });
+
+  it('no pisa el stock disponible del carrito al consultar productos de otra cooperativa en el catálogo', async () => {
+    const user = userEvent.setup();
+    const productoConDiez: Producto = { ...PRODUCTOS_MANOS[0]!, stock: 10 };
+    vi.spyOn(apiCliente, 'listarCooperativas').mockResolvedValue(COOPERATIVAS);
+    vi.spyOn(apiCliente, 'listarProductosDeCooperativa').mockImplementation(async (coopId) =>
+      coopId === 'coop-manos' ? [productoConDiez] : PRODUCTOS_TEJEDORAS,
+    );
+
+    renderizarConCarrito();
+
+    await user.click(await screen.findByRole('button', { name: /agregar al pedido/i }));
+    const carrito = screen.getByRole('complementary', { name: /tu pedido/i });
+    expect(within(carrito).getByText(/máx\. 10/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Tejedoras del Norte' }));
+    expect(await screen.findByText('Manta tejida')).toBeInTheDocument();
+
+    expect(within(carrito).getByText(/máx\. 10/i)).toBeInTheDocument();
+    expect(within(carrito).queryByText(/máx\. 0/i)).not.toBeInTheDocument();
+  });
 });

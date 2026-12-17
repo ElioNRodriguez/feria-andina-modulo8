@@ -2,6 +2,35 @@
 
 MVP de **Cardón Software** para la cooperativa **«Manos de la Quebrada»**. Resuelve la pérdida de pedidos y la falta de control de stock y ventas, reemplazando el cuaderno y los pedidos por WhatsApp por una aplicación simple que funciona bien en el celular.
 
+## Caso de estudio (Presentación)
+
+### El problema
+La cooperativa **«Manos de la Quebrada»** gestionaba sus productos y ventas mediante cuadernos y pedidos por WhatsApp, lo que generaba pérdida de pedidos, falta de control real de stock y dificultad para hacer seguimiento de ventas. El objetivo fue reemplazar ese flujo manual por una aplicación web simple y funcional desde el celular.
+
+### Mi rol
+Me desempeñé en **Aseguramiento de Calidad (QA), auditoría de contratos REST y revisión de código**:
+- Diseñé la matriz de casos felices y casos borde (`RF1–RF5`) y documenté discrepancias contra `docs/openapi.yaml` en [`docs/qa-matriz.md`](https://github.com/FlorNV/feria-andina-integrador/blob/main/docs/qa-matriz.md) ([PR #32](https://github.com/FlorNV/feria-andina-integrador/pull/32)).
+- Ejecuté code reviews técnicos y auditorías de reglas de negocio ([PR #35](https://github.com/FlorNV/feria-andina-integrador/pull/35), [PR #45](https://github.com/FlorNV/feria-andina-integrador/pull/45)), validando códigos de error HTTP (`403`/`409`), ownership por cooperativa y cobertura de pruebas.
+- Definí y ejecuté recorridos de validación en vivo documentados en [`docs/guion-demo.md`](https://github.com/FlorNV/feria-andina-integrador/blob/main/docs/guion-demo.md).
+
+### Decisiones técnicas
+- **Contract-first (`docs/openapi.yaml`):** utilizamos el contrato OpenAPI 3 como fuente de verdad compartida entre frontend y backend, desacoplando rutas HTTP, servicios con lógica pura tipada y persistencia atómica sobre `api/data/datos.json` (con tests aislados en memoria o archivo temporal).
+- **Integridad de stock y transiciones de estado:** validamos el stock disponible y bloqueamos retrocesos en los estados del pedido (`recibido → preparado → entregado`) respondiendo `409 Conflict`, junto con control de ownership por cooperativa (`403 Forbidden`) en cada operación protegida.
+
+### Cómo usamos la IA
+- Estandarizamos el trabajo con **skills reutilizables** (`.agents/skills/`) y registro de decisiones en `docs/bitacora.md`.
+- Utilizamos asistencia de IA para generar borradores iniciales de casos borde y tests, que luego **auditamos manualmente** contra `docs/openapi.yaml` para descartar casos que no aplicaban y sumar validaciones críticas (como stock negativo/decimal en edición y estados `cargando` en frontend).
+- Aplicamos flujos estructurados como `debug-error` (reproduciendo fallos primero con un test en rojo) y `refactor-seguro` (extrayendo funciones puras sin alterar contratos ni romper la suite existente).
+
+### Impacto
+- **Estabilidad verificada en CI:** alcanzamos **66 tests automatizados en API y 32 en frontend** pasando en GitHub Actions (`lint-y-tests` obligatorio) antes de cada merge a `main`.
+- **Detección temprana de fallos:** la auditoría previa contra OpenAPI permitió corregir desalineaciones de contratos y bordes de persistencia antes de integrar cambios.
+
+### Demo y Pitch
+- **Repositorio original del equipo:** [FlorNV/feria-andina-integrador](https://github.com/FlorNV/feria-andina-integrador)
+- **Recorrido de validación en vivo:** [`docs/guion-demo.md`](https://github.com/FlorNV/feria-andina-integrador/blob/main/docs/guion-demo.md)
+- **Pitch del Módulo 8 (60 s):** [Ver pitch en YouTube](https://www.youtube.com/watch?v=abyDmS7Ndt8)
+
 ## Funcionalidades del MVP
 
 - **RF1 · Roles y login simple:** dos roles, `cooperativa` y `comprador`.
